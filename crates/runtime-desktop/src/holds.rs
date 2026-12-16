@@ -49,6 +49,7 @@ pub enum Hold {
    StayAfterForward,
    OpenUnloadedUsers,
    SuperReactions,
+   InlineReactionAvatars,
    QuickReactions(u8),
    SoundVolume(u8),
    HiddenGift,
@@ -83,6 +84,7 @@ impl Hold {
          Self::StayAfterForward => "forwarding",
          Self::OpenUnloadedUsers => "user links",
          Self::SuperReactions => "super reactions",
+         Self::InlineReactionAvatars => "inline reaction avatars",
          Self::QuickReactions(_) => "quick reactions",
          Self::SoundVolume(_) => "sound volume",
          Self::HiddenGift => "gift button",
@@ -168,6 +170,7 @@ pub fn take(owner: &str, hold: Hold) -> Option<u64> {
       Hold::FavoriteMedia => false,
       Hold::StreamQuality => stream::ready(),
       Hold::SuperReactions => super_reactions::ready(),
+      Hold::InlineReactionAvatars => crate::elements::supports_reaction_avatars(),
       Hold::HiddenCalls => call_buttons::ready(),
       Hold::HiddenRow(_) => composer::buttons::ids_hooked(),
       Hold::HiddenCount(_) | Hold::CallIdleOff(_) | Hold::NoF1 => true,
@@ -235,6 +238,7 @@ fn drop_where(gone: impl Fn(&Held) -> bool) {
          | Hold::GifPaste
          | Hold::StreamQuality
          | Hold::SuperReactions
+         | Hold::InlineReactionAvatars
          | Hold::HiddenCalls
          | Hold::HiddenRow(_)
          | Hold::NoF1
@@ -281,6 +285,7 @@ fn apply(held: &[Held]) {
    crate::gif_paste::enable(held.iter().any(|entry| entry.hold == Hold::GifPaste));
    stream::unlock(held.iter().any(|entry| entry.hold == Hold::StreamQuality));
    super_reactions::enable(held.iter().any(|entry| entry.hold == Hold::SuperReactions));
+   crate::reaction_avatars::enable(held.iter().any(|entry| entry.hold == Hold::InlineReactionAvatars));
    call_buttons::hide(held.iter().any(|entry| entry.hold == Hold::HiddenCalls));
    composer::hide_rows(held.iter().filter_map(|entry| {
       if let Hold::HiddenRow(row) = entry.hold { Some(row) } else { None }

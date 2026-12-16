@@ -31,6 +31,7 @@ mod gif_shuffle;
 mod global_badges;
 mod hide_composer_buttons;
 mod ignore_calls;
+mod inline_reaction_avatars;
 mod member_count;
 mod message_latency;
 mod message_tags;

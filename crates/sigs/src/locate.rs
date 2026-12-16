@@ -1516,6 +1516,20 @@ pub const LOCATORS: &[Locator] = &[
    },
    #[cfg(desktop_locators)]
    Locator {
+      name:     "reaction avatar layout app",
+      families: DESKTOP,
+      run:      |ix| {
+         if !matches!(ix.image.format, phoenix_hook::image::Format::Elf)
+            || !matches!(ix.isa, crate::index::Isa::X86_64 { win64: false })
+         {
+            return Ok("Linux x86-64 only".to_owned());
+         }
+         let layout = elements::element_layout(ix)?;
+         elements::layout_app(ix, layout).map(|offset| format!("App at closure +{offset:#x}"))
+      },
+   },
+   #[cfg(desktop_locators)]
+   Locator {
       name:     "element styles",
       families: DESKTOP,
       run:      |ix| {

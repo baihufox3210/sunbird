@@ -155,6 +155,8 @@ names! {
       OpenUnloadedUsers = "open-unloaded-users",
       /// Every reaction you add is a super reaction. Desktop only.
       SuperReactions = "super-reactions",
+      /// Shows reacting users in Linux x86-64 message reaction buttons.
+      InlineReactionAvatars = "inline-reaction-avatars",
       NoHaptics = "no-haptics",
       SpotifyKeepPlayingInVoice = "spotify-keep-playing-in-voice",
       SpotifyKeepActivityWhenIdle = "spotify-keep-activity-when-idle",

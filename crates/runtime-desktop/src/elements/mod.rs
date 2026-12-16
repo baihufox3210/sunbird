@@ -160,6 +160,7 @@ use crate::{
 /// What the hooks need from the binary, found in `install`.
 struct Found {
    layout: ElementLayout,
+   reaction_app: Option<usize>,
    styles: ElementStyles,
    gpui:   &'static GpuiLayout,
    paints: Paints,
@@ -293,6 +294,11 @@ pub fn recorded() -> Recorded {
    }
 }
 
+pub fn supports_reaction_avatars() -> bool {
+   FOUND.get().is_some_and(|found| found.reaction_app.is_some())
+      && OFF.lock().unwrap_or_else(PoisonError::into_inner).is_none()
+}
+
 /// Whether the debug shell records or paints containers, which needs the
 /// layout hook.
 fn inspecting() -> bool {
@@ -342,6 +348,10 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
       let layout = crate::located::ELEMENT_LAYOUT.get(ix)?;
       Ok::<_, String>(Found {
          layout,
+         reaction_app: cfg!(all(target_os = "linux", target_arch = "x86_64"))
+            .then(|| crate::located::get("elements::layout_app", || {
+               phoenix_sigs::locate::elements::layout_app(ix, layout)
+            }).ok()).flatten(),
          styles: crate::located::ELEMENT_STYLES.get(ix)?,
          gpui:   crate::gpui::layout().ok_or("GPUI layouts did not decode")?,
          paints: crate::located::ELEMENT_PAINTS.get(ix)?,
@@ -383,7 +393,11 @@ fn hooks(sheet: Option<&Sheet>) -> [(&'static Hook, bool); 7] {
    let ending = |target| sheet.is_some_and(|sheet| sheet.index.any_ending_in(target));
    let [glyph, picture, svg, quad] = &paint::HOOKS;
    [
-      (&layout::DIV, sheet.is_some_and(lays_out) || inspecting()),
+      (
+         &layout::DIV,
+         sheet.is_some_and(lays_out) || inspecting()
+            || (crate::reaction_avatars::active() && supports_reaction_avatars()),
+      ),
       // The request also reads the rem size, which painted `px` follow.
       (&layout::NODE, ending(Target::Node) || sheet.is_some_and(paints_px)),
       (&layout::SVG, ending(Target::Svg)),
@@ -567,6 +581,8 @@ struct Flushed {
    generation: u64,
    /// Whether the hooks went in for the debug shell.
    recording:  bool,
+   /// Whether reaction avatars needed the layout hook at the last flush.
+   reaction_avatars: bool,
 }
 
 impl Flushed {
@@ -602,18 +618,19 @@ impl Flushed {
          _ => false,
       };
       let recording = inspecting();
+      let avatars = crate::reaction_avatars::active() && why.is_none();
+      let avatars_changed = avatars != std::mem::replace(&mut self.reaction_avatars, avatars);
+      let recording_changed = recording != std::mem::replace(&mut self.recording, recording);
       let lit = LIT_CHANGED.swap(false, Ordering::AcqRel);
       if same {
-         if recording != self.recording {
-            self.recording = recording;
+         if recording_changed || avatars_changed {
             sync(sheet(|_| true).as_deref().map(Deref::deref));
          }
-         return fonts || lit;
+         return fonts || lit || avatars_changed;
       }
-      self.recording = recording;
       self.generation += 1;
       let generation = self.generation;
-      let repaint = fonts || self.showing.is_some() || showing.is_some();
+      let repaint = fonts || avatars_changed || self.showing.is_some() || showing.is_some();
       self.showing = showing.clone().map(|elements| (elements, mode));
       IN_EFFECT.set(showing.map(|elements| {
          Rc::new(InEffect {

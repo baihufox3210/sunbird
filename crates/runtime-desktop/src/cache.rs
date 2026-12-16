@@ -57,6 +57,12 @@ impl<V> BoundedCache<V> {
       None
    }
 
+   /// Mutates the entry only while it still belongs to the requested revision.
+   pub fn get_mut_at(&mut self, key: u64, revision: u64) -> Option<&mut V> {
+      let (current, value) = self.entries.get_mut(&key)?;
+      (*current == revision).then_some(value)
+   }
+
    /// Publish a result without changing the render's revision.
    pub fn replace_at(&mut self, key: u64, revision: u64, value: V) -> Option<V> {
       let (current, old) = self.entries.get_mut(&key)?;

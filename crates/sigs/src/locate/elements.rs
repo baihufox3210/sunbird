@@ -159,6 +159,41 @@ pub fn element_layout(ix: &Index<'_>) -> Found<ElementLayout> {
    })
 }
 
+/// The place that the `SysV` `Div::request_layout` saves its live App in the
+/// closure it passes to the layout helper.
+pub fn layout_app(ix: &Index<'_>, layout: ElementLayout) -> Found<usize> {
+   use crate::index::Isa;
+
+   if !matches!(ix.isa, Isa::X86_64 { win64: false }) {
+      return Err("Div layout App is only supported on SysV x86-64".to_owned());
+   }
+   let helper = ix.func(layout.div_layout)?;
+   let caller = helper.callers().one("Div::request_layout calling its helper")?;
+   let app = ix.isa.arg(5).ok_or("App register")?;
+   let closure = ix.isa.arg(2).ok_or("layout closure register")?;
+   let mut saved = Vec::new();
+   let mut result = Vec::new();
+   let steps = seeded_steps(ix, caller.steps(), &[(app, 0)]);
+   flow::walk(ix.isa, &steps, |_, step, regs| match step.op {
+      Op::Store { value: Value::Reg(reg), base, offset, size: 8 }
+         if arg_offset(regs[usize::from(reg)]) == Some(0) =>
+      {
+         if let Val::Stack(stack) = regs[usize::from(base)] {
+            saved.push(stack + offset);
+         }
+      },
+      Op::Call(target) if target == layout.div_layout => {
+         if let Val::Stack(start) = regs[usize::from(closure)] {
+            result.extend(saved.iter().filter_map(|slot| {
+               usize::try_from(slot - start).ok().filter(|offset| (8..64).contains(offset))
+            }));
+         }
+      },
+      _ => {},
+   });
+   only(result, "App captured by Div::request_layout")
+}
+
 /// [`ElementLayout::names`], off `ElementId`'s derived `Debug`, of which each
 /// codegen unit has a copy. It jumps by the tag to a case that takes its
 /// fields' places in the `ElementId` and loads the variant's name.

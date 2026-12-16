@@ -28,6 +28,7 @@ members  = [
   "global-badges",
   "hide-composer-buttons",
   "ignore-calls",
+  "inline-reaction-avatars",
   "member-count",
   "message-latency",
   "message-tags",

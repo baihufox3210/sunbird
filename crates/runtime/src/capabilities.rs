@@ -74,6 +74,7 @@ impl TryFrom<Tweak> for MobileTweak {
          | Tweak::StayAfterForward
          | Tweak::NoF1
          | Tweak::SuperReactions
+         | Tweak::InlineReactionAvatars
          | Tweak::NativeTitlebar
          | Tweak::QuickReactions(_)
          | Tweak::SoundVolume(_)
@@ -95,7 +96,9 @@ impl Tweak {
 
    pub fn check_desktop(self, (os, arch): (&str, &str)) -> Result<(), UiRefusal> {
       match self {
-         Self::WheelLineHeight if os != "linux" || arch != "x86_64" => {
+         Self::WheelLineHeight | Self::InlineReactionAvatars
+            if os != "linux" || arch != "x86_64" =>
+         {
             Err(UiRefusal::NotOnThisPlatform)
          },
          Self::NativeTitlebar if os != "linux" => Err(UiRefusal::NotOnThisPlatform),
