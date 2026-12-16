@@ -290,7 +290,8 @@ unsafe fn enter(call: &Call) -> Leave {
    let mut leave = Leave::default();
    let inspecting = inspecting();
    let styling = sheet(lays_out).is_some();
-   if adding() || !(inspecting || styling) {
+   let avatars = crate::reaction_avatars::active();
+   if adding() || !(inspecting || styling || avatars) {
       return leave;
    }
    let [window, _, env, ..] = call.x;
@@ -298,6 +299,10 @@ unsafe fn enter(call: &Call) -> Leave {
    let div = if env == 0 { ptr::null_mut() } else { unsafe { *(env as *const *mut u8) } };
    // SAFETY: Discord's live window and the `Div` it is laying out.
    let lit = inspecting && unsafe { inspect(window, div) };
+   if avatars && !div.is_null() && let Some(found) = FOUND.get() {
+      // SAFETY: the live layout closure, window and Div held by this call.
+      unsafe { reaction_avatars(found, window, env, div) };
+   }
    if styling {
       // SAFETY: as above.
       unsafe { lay_out(&mut leave, window, div) };
@@ -307,6 +312,37 @@ unsafe fn enter(call: &Call) -> Leave {
       unsafe { paint_over(found, div) };
    }
    leave
+}
+
+/// Appends the avatar group before Discord measures the reaction button.
+unsafe fn reaction_avatars(found: &Found, window: usize, env: usize, div: *mut u8) {
+   let Some(app_offset) = found.reaction_app else {
+      return;
+   };
+   // SAFETY: the Div and its ID are alive for this layout.
+   let has_id = unsafe {
+      let interactivity = div.add(found.gpui.div.interactivity).cast::<*mut u8>().read_unaligned();
+      !interactivity.is_null() && *interactivity.add(found.layout.element_id) != NO_ID
+   };
+   if !has_id {
+      return;
+   }
+   // SAFETY: the window being laid out, with this element's own ID last.
+   let Some(id) = (unsafe { found.stack(window) })
+      .and_then(|stack| stack.len().checked_sub(1).and_then(|last| stack.name(last)))
+      .and_then(|id| std::str::from_utf8(id).ok())
+   else {
+      return;
+   };
+   let Some(avatars) = crate::reaction_avatars::for_element(id) else {
+      return;
+   };
+   // SAFETY: this slot of the layout closure captures the live App argument.
+   let app = unsafe { (env as *const u8).add(app_offset).cast::<*mut std::ffi::c_void>().read_unaligned() };
+   if let Some(row) = gpui::with_app(app, || avatars.draw()) {
+      // SAFETY: this Div has not read its children for this layout yet.
+      unsafe { crate::views::fill(div, Vec::new(), vec![row], false) };
+   }
 }
 
 /// Gives the `Div` a frame and writes its rules, as [`enter`] says.

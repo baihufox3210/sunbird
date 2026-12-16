@@ -83,6 +83,7 @@ mod read_state;
 mod ready;
 mod recovery;
 #[cfg(any(x86_desktop, target_os = "macos"))]
+mod reaction_avatars;
 mod redraw;
 #[cfg(windows)]
 mod restart;
@@ -1216,6 +1217,7 @@ impl Platform for Desktop {
          Tweak::StayAfterForward => Hold::StayAfterForward,
          Tweak::OpenUnloadedUsers => Hold::OpenUnloadedUsers,
          Tweak::SuperReactions => Hold::SuperReactions,
+         Tweak::InlineReactionAvatars => Hold::InlineReactionAvatars,
          Tweak::SpotifyKeepPlayingInVoice => Hold::Spotify(spotify::Tweak::NoAutoPause),
          Tweak::SpotifyKeepActivityWhenIdle => Hold::Spotify(spotify::Tweak::IdleActivity),
          Tweak::UnlockStreamQuality => Hold::StreamQuality,

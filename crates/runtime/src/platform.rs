@@ -162,6 +162,7 @@ pub enum Tweak {
    OpenUnloadedUsers,
    /// Every reaction added goes out as a super reaction.
    SuperReactions,
+   InlineReactionAvatars,
    /// The compositor draws the window's titlebar and frame.
    NativeTitlebar,
    NoHaptics,
@@ -208,6 +209,7 @@ impl FromStr for Tweak {
          "no-f1" => Self::NoF1,
          "open-unloaded-users" => Self::OpenUnloadedUsers,
          "super-reactions" => Self::SuperReactions,
+         "inline-reaction-avatars" => Self::InlineReactionAvatars,
          "native-titlebar" => Self::NativeTitlebar,
          "no-haptics" => Self::NoHaptics,
          "spotify-keep-playing-in-voice" => Self::SpotifyKeepPlayingInVoice,
